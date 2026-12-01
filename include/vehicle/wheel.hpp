@@ -2,6 +2,7 @@
 
 #include <godot_cpp/classes/shape_cast3d.hpp>
 #include <godot_cpp/classes/rigid_body3d.hpp>
+#include <godot_cpp/classes/physics_direct_body_state3d.hpp>
 
 namespace godot {
 
@@ -11,48 +12,62 @@ class Wheel : public ShapeCast3D {
     GDCLASS(Wheel, ShapeCast3D)
 
 private:
+    // geometry
     int wheel_segments = 16;
     float wheel_radius = 0.5f;
-    float wheel_width = 0.35f;
+    float wheel_width  = 0.35f;
     float suspension_length = 0.4f;
-    float shapecast_offset = 0.25f;
+    float shapecast_offset  = 0.25f;
     float max_slope_angle_deg = 90.0f;
 
+    // suspension
     float damper_stiffness = 3700.0f;
     float spring_stiffness = 35000.0f;
     float spring_stiffness_progression = 0.5f;
     float rebound_damper_multiplier = 1.8f;
 
+    // tire
     float lateral_grip = 1.2f;
     float forward_grip = 1.80f;
     float rolling_resistance = 0.025f;
 
+    // camber
     float camber_droop_deg = 2.5f;
     float camber_compressed_deg = -4.0f;
 
+    // pacejka
+    float pacejka_B = 10.5f;
+    float pacejka_C = 1.45f;
+    float pacejka_E = 0.2f;
+
+    // suspension condition
     float prev_compression = 0.0f;
     float current_compression = 0.0f;
     float filtered_comp_vel = 0.0f;
     float steering_angle = 0.0f;
-    
-    bool is_driven = true;
+
+    // state
+    float wheel_angular_velocity = 0.0f;
+    float last_slip_ratio = 0.0f;
+    float last_slip_angle = 0.0f;
+    float last_spring_force = 0.0f;
+    float last_load = 0.0f;
+
+    // flags
+    bool is_driven    = true;
     bool is_steerable = false;
     bool is_left_wheel = true;
+    bool has_ground_state = false;
     bool was_colliding = false;
-
-    float pacejka_B = 10.5f;
-    float pacejka_C = 1.45f;
-    float pacejka_E = 0.2f;
 
     Vehicle* vehicle = nullptr;
     Node3D* wheel_mesh = nullptr;
     Basis wheel_mesh_basis = {};
     double spin_angle = 0.0;
-    float wheel_angular_velocity = 0.0f;
 
     void _update_shape_geometry();
     bool _raycast_height(Vector3 &out_ground_point, Vector3 &out_ground_normal);
-    float _pacejka(float slip, float b, float c, float d, float e);
+    float _pacejka(float slip, float b, float c, float d, float e) const;
 
 protected:
     static void _bind_methods();
@@ -62,8 +77,10 @@ public:
     ~Wheel() override = default;
 
     void _ready() override;
-    void process_wheel_physics(double delta, float drive_torque, float brake_force);
-    void process_wheel_visual(float d, float target_y, float target_ang_vel, bool instant_y);
+    void _process(double delta) override;
+
+    // called from from Vehicle class
+    void integrate_forces(PhysicsDirectBodyState3D* state, double sub_dt, float drive_torque, float brake_force);
 
 public:
     void set_vehicle(Vehicle* p_vehicle) { vehicle = p_vehicle; }
@@ -91,22 +108,34 @@ public:
     void set_lateral_grip(float p) { lateral_grip = p; }
     float get_lateral_grip() const { return lateral_grip; }
 
+    void set_forward_grip(float p) { forward_grip = p; }
+    float get_forward_grip() const { return forward_grip; }
+
     void set_is_steerable(bool p) { is_steerable = p; }
     bool get_is_steerable() const { return is_steerable; }
 
     void set_is_driven(bool p) { is_driven = p; }
     bool get_is_driven() const { return is_driven; }
 
-    float get_current_compression() const { return current_compression; }
+    void set_is_left_wheel(bool p) { is_left_wheel = p; }
+    bool get_is_left_wheel() const { return is_left_wheel; }
 
-    void set_camber_droop_deg(float value) { camber_droop_deg = value; }
+    void set_camber_droop_deg(float v) { camber_droop_deg = v; }
     float get_camber_droop_deg() const { return camber_droop_deg; }
 
-    void set_camber_compressed_deg(float value) { camber_compressed_deg = value; }
+    void set_camber_compressed_deg(float v) { camber_compressed_deg = v; }
     float get_camber_compressed_deg() const { return camber_compressed_deg; }
 
     void set_wheel_mesh(Node3D* p_mesh) { wheel_mesh = p_mesh; }
     Node3D* get_wheel_mesh() const { return wheel_mesh; }
+
+    float get_current_compression() const { return current_compression; }
+    float get_last_slip_ratio() const { return last_slip_ratio; }
+    float get_last_slip_angle() const { return last_slip_angle; }
+    float get_last_spring_force() const { return last_spring_force; }
+    float get_last_load() const { return last_load; }
+    float get_wheel_angular_velocity() const { return wheel_angular_velocity; }
+    bool  get_has_ground_contact() const { return has_ground_state; }
 };
 
 }
