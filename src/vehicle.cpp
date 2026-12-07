@@ -86,6 +86,19 @@ void Vehicle::_integrate_forces(PhysicsDirectBodyState3D* state) {
 
     // stabilization when stopping (damp boost)
     _apply_stability(delta);
+
+    // signal moving
+    const bool now_stopped = is_nearly_stopped();
+    if (now_stopped && !is_stopped) emit_signal("moving", false);
+    else if (!now_stopped && is_stopped) emit_signal("moving", true);
+    is_stopped = now_stopped;
+
+    // signal air borne
+    const bool now_airborne = get_is_airborne();
+    if (now_airborne != is_airborne) {
+        emit_signal("airborne", now_airborne);
+        is_airborne = now_airborne;
+    }
 }
 
 void Vehicle::_apply_drive_and_brakes(PhysicsDirectBodyState3D* state, double sub_dt) {
@@ -196,6 +209,14 @@ void Vehicle::_apply_stability(double delta) {
     }
 }
 
+bool Vehicle::get_is_airborne() {
+    if (wheels.is_empty()) return false;
+    for (int i = 0; i < wheels.size(); ++i) {
+        if (wheels[i]->get_is_grounded()) return false;
+    }
+    return true;
+}
+
 void Vehicle::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_throttle_input", "value"), &Vehicle::set_throttle_input);
     ClassDB::bind_method(D_METHOD("get_throttle_input"), &Vehicle::get_throttle_input);
@@ -237,4 +258,14 @@ void Vehicle::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_arb_stiffness", "v"), &Vehicle::set_arb_stiffness);
     ClassDB::bind_method(D_METHOD("get_arb_stiffness"), &Vehicle::get_arb_stiffness);
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "arb_stiffness"), "set_arb_stiffness", "get_arb_stiffness");
+
+    ClassDB::bind_method(D_METHOD("get_is_airborne"), &Vehicle::get_is_airborne);
+
+    ADD_SIGNAL(MethodInfo("moving",
+        PropertyInfo(Variant::BOOL, "value")
+    ));
+    
+    ADD_SIGNAL(MethodInfo("airborne",
+        PropertyInfo(Variant::BOOL, "value")
+    ));
 }

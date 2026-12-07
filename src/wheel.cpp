@@ -2,6 +2,7 @@
 #include <vehicle/vehicle.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/convex_polygon_shape3d.hpp>
 #include <godot_cpp/classes/physics_direct_space_state3d.hpp>
 #include <godot_cpp/classes/physics_ray_query_parameters3d.hpp>
@@ -285,7 +286,7 @@ void Wheel::integrate_forces(PhysicsDirectBodyState3D* state, double sub_dt, flo
     // no ground, no safety reaycast activation
     if (!has_ground) {
         filtered_comp_vel = 0.0f;
-        has_ground_state = false;
+        is_grounded = false;
         was_colliding = false;
         last_slip_ratio = 0.0f;
         last_slip_angle = 0.0f;
@@ -304,6 +305,9 @@ void Wheel::integrate_forces(PhysicsDirectBodyState3D* state, double sub_dt, flo
         // visual spin
         spin_angle = Math::fposmod(spin_angle - wheel_angular_velocity * d, Math::TAU);
 
+        // signal
+        emit_signal("grounded", false);
+        emit_signal("contact");
         return;
     }
 
@@ -318,6 +322,10 @@ void Wheel::integrate_forces(PhysicsDirectBodyState3D* state, double sub_dt, flo
         if (Math::abs(wheel_angular_velocity) < 0.5f && Math::abs(fwd_vel_guess) > 0.3f) {
             wheel_angular_velocity = fwd_vel_guess / wheel_radius;
         }
+
+        // signal collision
+        emit_signal("grounded", true);
+        emit_signal("contact", ground_point, ground_normal);
     }
 
     float raw_vel = (current_compression - prev_compression) / d;
@@ -326,6 +334,20 @@ void Wheel::integrate_forces(PhysicsDirectBodyState3D* state, double sub_dt, flo
     const float filter_k = (Math::abs(raw_vel) > 1.5f) ? 0.7f : 0.3f;
     filtered_comp_vel = Math::lerp(filtered_comp_vel, raw_vel, filter_k);
     prev_compression = current_compression;
+
+    // signal suspension impact
+    if (Math::abs(filtered_comp_vel) > SIGNAL_IMPACT_THRESHOLD && !signal_impact_active) {
+        const float now = static_cast<float>(Time::get_singleton()->get_ticks_msec()) / 1000.0f;
+        if (now - signal_last_impact_time > SIGNAL_IMPACT_COOLDOWN) {
+            const float strength = Math::abs(filtered_comp_vel) / 6.0f;
+            emit_signal("impact", ground_point, strength);
+            signal_impact_active = true;
+            signal_last_impact_time = now;
+        }
+    }
+    else if (Math::abs(filtered_comp_vel) < SIGNAL_IMPACT_THRESHOLD * 0.5f) {
+        signal_impact_active = false;
+    }
 
     // simulated soft pneumatic tire
     // simulated main suspension + asymmetric shock absorber
@@ -477,7 +499,7 @@ void Wheel::integrate_forces(PhysicsDirectBodyState3D* state, double sub_dt, flo
     // visal spin
     spin_angle = Math::fposmod(spin_angle - wheel_angular_velocity * d, Math::TAU);
 
-    has_ground_state = true;
+    is_grounded = true;
 }
 
 void Wheel::_process(double delta) {
@@ -485,7 +507,7 @@ void Wheel::_process(double delta) {
 
     const float d = static_cast<float>(delta);
 
-    const float target_y = has_ground_state
+    const float target_y = is_grounded
         ? -suspension_length * (1.0f - current_compression)
         : -suspension_length;
 
@@ -573,10 +595,37 @@ void Wheel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_wheel_mesh"), &Wheel::get_wheel_mesh);
     ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "wheel_mesh", PROPERTY_HINT_NODE_TYPE, "Node3D"), "set_wheel_mesh", "get_wheel_mesh");
 
+    ClassDB::bind_method(D_METHOD("set_pacejka_b", "pacejka_b"), &Wheel::set_pacejka_b);
+    ClassDB::bind_method(D_METHOD("get_pacejka_b"), &Wheel::get_pacejka_b);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "pacejka_b"), "set_pacejka_b", "get_pacejka_b");
+
+    ClassDB::bind_method(D_METHOD("set_pacejka_c", "pacejka_c"), &Wheel::set_pacejka_c);
+    ClassDB::bind_method(D_METHOD("get_pacejka_c"), &Wheel::get_pacejka_c);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "pacejka_c"), "set_pacejka_c", "get_pacejka_c");
+
+    ClassDB::bind_method(D_METHOD("set_pacejka_e", "pacejka_e"), &Wheel::set_pacejka_e);
+    ClassDB::bind_method(D_METHOD("get_pacejka_e"), &Wheel::get_pacejka_e);
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "pacejka_e"), "set_pacejka_e", "get_pacejka_e");
+
     ClassDB::bind_method(D_METHOD("get_current_compression"), &Wheel::get_current_compression);
     ClassDB::bind_method(D_METHOD("get_last_slip_ratio"), &Wheel::get_last_slip_ratio);
     ClassDB::bind_method(D_METHOD("get_last_slip_angle"), &Wheel::get_last_slip_angle);
     ClassDB::bind_method(D_METHOD("get_last_spring_force"), &Wheel::get_last_spring_force);
     ClassDB::bind_method(D_METHOD("get_wheel_angular_velocity"), &Wheel::get_wheel_angular_velocity);
-    ClassDB::bind_method(D_METHOD("get_has_ground_contact"), &Wheel::get_has_ground_contact);
+
+    ClassDB::bind_method(D_METHOD("get_is_grounded"), &Wheel::get_is_grounded);
+
+    ADD_SIGNAL(MethodInfo("grounded",
+        PropertyInfo(Variant::BOOL, "value")
+    ));
+
+    ADD_SIGNAL(MethodInfo("impact",
+        PropertyInfo(Variant::VECTOR3, "point"),
+        PropertyInfo(Variant::FLOAT, "strength")
+    ));
+
+    ADD_SIGNAL(MethodInfo("contact",
+        PropertyInfo(Variant::VECTOR3, "point"),
+        PropertyInfo(Variant::VECTOR3, "normal")
+    ));
 }

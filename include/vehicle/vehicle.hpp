@@ -16,22 +16,22 @@ private:
 
     // engine / brakes / steering
     float max_engine_torque = 350.0f;
-    float max_brake_force   = 4000.0f;
+    float max_brake_force = 4000.0f;
     float max_steer_angle_deg = 32.0f;
     float steer_speed = 3.0f;
 
     // inputs
     float throttle_input = 0.0f;
-    float brake_input    = 0.0f;
-    float steer_input    = 0.0f;
+    float brake_input = 0.0f;
+    float steer_input = 0.0f;
     float current_steer_angle = 0.0f;
 
     // differential
-    bool  use_open_diff = true;
-    float diff_viscous  = 2.0f;
+    bool use_open_diff = true;
+    float diff_viscous = 2.0f;
 
     // anti-roll bar
-    bool  arb_enabled = true;
+    bool arb_enabled = true;
     float arb_stiffness = 8000.0f;
     float arb_front_bias = 0.5f;
 
@@ -41,12 +41,15 @@ private:
     float stability_linear_damp_boost  = 2.0f;
     float stability_angular_damp_boost = 6.0f;
     float stopped_hold_timer = 0.0f;
-    bool  was_stopped_boosted = false;
+    bool was_stopped_boosted = false;
     static constexpr float STOP_HOLD_TIME = 0.4f;
 
     // sub-stepping
     int max_substeps = 3;
     float sub_step_threshold = 1.0f / 60.0f;
+
+    bool is_stopped = false;
+    bool is_airborne = false;
 
     Transform3D body_xform;
     Vector3 body_lin_vel;
@@ -118,6 +121,8 @@ public:
 
     void set_arb_stiffness(float p) { arb_stiffness = Math::max(0.0f, p); }
     float get_arb_stiffness() const { return arb_stiffness; }
+
+    bool get_is_airborne();
 };
 
 }

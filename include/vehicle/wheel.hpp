@@ -57,8 +57,14 @@ private:
     bool is_driven    = true;
     bool is_steerable = false;
     bool is_left_wheel = true;
-    bool has_ground_state = false;
+    bool is_grounded = false;
     bool was_colliding = false;
+
+    // signal
+    bool signal_impact_active = false;
+    float signal_last_impact_time = -1.0f;
+    static constexpr float SIGNAL_IMPACT_COOLDOWN = 0.15f;
+    static constexpr float SIGNAL_IMPACT_THRESHOLD = 3.0f;
 
     Vehicle* vehicle = nullptr;
     Node3D* wheel_mesh = nullptr;
@@ -83,6 +89,8 @@ public:
     void integrate_forces(PhysicsDirectBodyState3D* state, double sub_dt, float drive_torque, float brake_force);
 
 public:
+    bool get_is_grounded() const { return is_grounded; }
+
     void set_vehicle(Vehicle* p_vehicle) { vehicle = p_vehicle; }
     void set_steering_angle(float p_angle_rad);
 
@@ -129,13 +137,19 @@ public:
     void set_wheel_mesh(Node3D* p_mesh) { wheel_mesh = p_mesh; }
     Node3D* get_wheel_mesh() const { return wheel_mesh; }
 
+    void set_pacejka_b(float value) { pacejka_B = value; }
+    void set_pacejka_c(float value) { pacejka_C = value; }
+    void set_pacejka_e(float value) { pacejka_E = value; }
+    float get_pacejka_b() const { return pacejka_B; }
+    float get_pacejka_c() const { return pacejka_C; }
+    float get_pacejka_e() const { return pacejka_E; }
+
     float get_current_compression() const { return current_compression; }
     float get_last_slip_ratio() const { return last_slip_ratio; }
     float get_last_slip_angle() const { return last_slip_angle; }
     float get_last_spring_force() const { return last_spring_force; }
     float get_last_load() const { return last_load; }
     float get_wheel_angular_velocity() const { return wheel_angular_velocity; }
-    bool  get_has_ground_contact() const { return has_ground_state; }
 };
 
 }
