@@ -3,13 +3,19 @@
 
 cmake_minimum_required(VERSION 3.17)
 
-project(vehicle-shapecast
+project(vehicle_shapecast
     VERSION 1.0
-    DESCRIPTION "This repository serves as a quickstart template for GDExtension development with Godot 4.0+."
+    DESCRIPTION "Vehicle Shapecast GDExtension for Godot 4.0+"
     LANGUAGES CXX
 )
 
-set(TARGET_NAME "vehicle-shapecast")
+if(WIN32)
+   set(TARGET_NAME "${PROJECT_NAME}")
+elseif(APPLE)
+   set(TARGET_NAME "lib${PROJECT_NAME}")
+elseif(UNIX)
+    set(TARGET_NAME "lib${PROJECT_NAME}")
+endif()
 
 add_subdirectory(godot-cpp SYSTEM)
 
