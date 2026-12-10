@@ -8,6 +8,7 @@ This is a simple custom implementation of vehicle and wheel physics based on the
 This physics was developed as a basis for my own game project, but I know many people are having trouble implementing vehicle wheel physics, so I decided to share the implementation with anyone who might need it
 
 ## Pacejka
+This is a semi-empirical mathematical model that describes the dependence of the tire's adhesion forces on the road and the stabilizing moment on slip, slip angle, vertical load, and wheel camber
 
 **E (Curvature Factor)** is the most important for controlled sliding
 * Negative E (e.g. `-0.5...-2.0`): The force drops **smoothly** after the peak. This is what's needed for drifting or sliding on mud the car doesnt break loose instantly, but gradually loses traction, allowing for controlled drifting
@@ -48,6 +49,14 @@ Parameters of the wheel and suspension with description
 | forward_grip         | Longitudinal grip                 |
 | camber_droop_deg     | Camber drop                       |
 | camber_compressed_deg | Camber at full compression       |
+
+Signals emitted that return the wheel state
+
+| Signal | Description |
+|--------------------------|--------------------------------------|
+| grounded (value: `bool`) | Wheel grounded (after a fall)        |
+| contact (point: `Vector3`, normal: `Vector3`) | Contact wheel   |
+| impact(point: `Vector3`, strength: `float`)   | Hit impact wheel |
 
 ## Project settings
 For more stable physics of vehicles and their wheels, it is recommended to additionally configure the physics configurations for the physics engine
