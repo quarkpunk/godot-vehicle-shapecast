@@ -4,6 +4,7 @@ extends Node
 
 func _signals_test() -> void:
 	vehicle.airborne.connect(_on_airbone)
+	vehicle.moving.connect(_on_moving)
 	for wheel in vehicle.get_children():
 		if wheel is Wheel:
 			wheel.impact.connect(_on_impact)
@@ -24,6 +25,10 @@ func _physics_process(_delta: float) -> void:
 func _on_airbone(value):
 	if value: print("[vehicle] in AIR")
 	else: print("[vehicle] on GROUND")
+
+func _on_moving(value):
+	if value: print("[vehicle] move")
+	else: print("[vehicle] stop")
 
 func _on_impact(point, strength):
 	if strength >= 0.9:
